@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>pafan.dev</title>
   <meta name="description" content="Val — I build games and apps from Tokyo." />
+  <script>
+    // saved choice wins, otherwise follow the system; set before first paint so there is no flash
+    let saved; try { saved = localStorage.theme; } catch {}
+    document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  </script>
   <style>
     :root { --bg: #000; --fg: #e8d6c8; --dim: #6b5446; --accent: #ff7a1a; }
-    @media (prefers-color-scheme: light) { :root { --bg: #fff; --fg: #14213d; --dim: #7c89a6; --accent: #1456ff; } }
+    :root[data-theme=light] { --bg: #fff; --fg: #14213d; --dim: #7c89a6; --accent: #1456ff; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { height: 100%; background: var(--bg); }
     body {
@@ -25,16 +30,19 @@
       gap: 3rem;
       padding: 2rem;
     }
-    header { align-self: flex-start; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; }
+    aside { text-align: right; }
+    time { color: var(--fg); }
+    button { font: inherit; letter-spacing: inherit; color: var(--fg); background: none; border: 0; padding: 0; cursor: pointer; }
     nav { display: flex; flex-wrap: wrap; gap: 1.5rem clamp(2rem, 8vw, 4rem); align-self: flex-end; max-width: 100%; }
-    nav, header { background: var(--bg); padding: 0.5rem 0.75rem; margin: -0.5rem -0.75rem; }
+    nav, header, aside { background: var(--bg); padding: 0.5rem 0.75rem; margin: -0.5rem -0.75rem; }
     h1 { font: inherit; letter-spacing: 0.3em; }
     h2 { font: inherit; color: var(--dim); margin-bottom: 0.4rem; }
     p, li { color: var(--dim); list-style: none; }
     a { color: var(--fg); text-decoration: none; }
     h1 { color: var(--accent); }
-    a:hover { background: var(--accent); color: var(--bg); }
-    a:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+    a:hover, button:hover { background: var(--accent); color: var(--bg); }
+    a:focus-visible, button:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
     section { animation: in 1.2s ease both; animation-delay: calc(var(--i) * 0.15s); }
     @keyframes in { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { section { animation: none; } }
@@ -43,10 +51,17 @@
 <body>
   <canvas aria-hidden="true"></canvas>
   <main>
+    <div class="top">
     <header>
       <h1>PAFAN.DEV</h1>
       <p>val. games &amp; apps. tokyo.</p>
     </header>
+    <aside>
+      <p>present day <time id="day"></time></p>
+      <p>present time <time id="time"></time></p>
+      <button id="theme" type="button"></button>
+    </aside>
+    </div>
     <nav>
     <section style="--i: 1">
       <h2>[ work ]</h2>
@@ -73,12 +88,31 @@
     const canvas = document.querySelector('canvas');
     const ctx = canvas.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const light = matchMedia('(prefers-color-scheme: light)');
+    const root = document.documentElement, themeBtn = document.getElementById('theme');
+    let light;
+    function setTheme(t) {
+      root.dataset.theme = t;
+      light = t === 'light';
+      themeBtn.textContent = `[ ${light ? 'dark' : 'light'} ]`;
+      themeBtn.setAttribute('aria-label', `switch to ${light ? 'dark' : 'light'} theme`);
+    }
+    setTheme(root.dataset.theme);
+    themeBtn.onclick = () => { setTheme(light ? 'dark' : 'light'); try { localStorage.theme = root.dataset.theme; } catch {} };
+
+    const pad = n => String(n).padStart(2, '0');
+    function tick() {
+      const d = new Date();
+      document.getElementById('day').textContent = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+      document.getElementById('time').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    tick();
+    setInterval(tick, 1000);
+
     // dark: dim red-orange -> bright amber. light: pale blue -> deep blue (brighter value = darker ink on white)
-    const col = (v, a) => light.matches
+    const col = (v, a) => light
       ? `hsla(${212 + v * 16}, 100%, ${58 - v * 22}%, ${a})`
       : `hsla(${14 + v * 26}, 100%, ${50 + v * 10}%, ${a})`;
-    const shade = a => `hsla(${light.matches ? 255 : 345}, 70%, 55%, ${a})`;
+    const shade = a => `hsla(${light ? 255 : 345}, 70%, 55%, ${a})`;
     const hex = v => Math.round(v * 255).toString(16).padStart(2, '0').toUpperCase();
     let cols, rows, fcols, cur, idx, split, frames, peak;
 
@@ -131,7 +165,7 @@
         ctx.strokeStyle = col(v, 0.2 + v * 0.8);
         ctx.strokeRect(x + 1.5, y + 1.5, size - 2, size - 2);
       }
-      ctx.fillStyle = light.matches ? col(1, 0.3 + v * 0.7) : `hsla(${30 + v * 20}, 100%, ${55 + v * 35}%, ${0.3 + v * 0.7})`;
+      ctx.fillStyle = light ? col(1, 0.3 + v * 0.7) : `hsla(${30 + v * 20}, 100%, ${55 + v * 35}%, ${0.3 + v * 0.7})`;
       ctx.fillText(hex(v), x + size / 2, y + size / 2 + 0.5);
     }
 
@@ -151,7 +185,7 @@
 
       resize();
       addEventListener('resize', () => { resize(); if (still) draw(0); });
-      light.addEventListener('change', () => { if (still) draw(0); });
+      themeBtn.addEventListener('click', () => { if (still) draw(0); });
 
       function draw(t) {
         const frame = frames[still ? 0 : Math.floor(t / FRAME_MS) % FRAMES];
@@ -161,7 +195,8 @@
           // slow drifting interference waves, 0..1, so flat areas shimmer instead of sitting on one value
           const x = i % fcols, y = (i / fcols) | 0;
           const n = (Math.sin(x * 0.21 + tt * 0.0006) * Math.sin(y * 0.17 - tt * 0.0004) + Math.sin((x + y) * 0.09 + tt * 0.0009)) / 4 + 0.5;
-          cur[i] += (frame[idx[i]] / 255 * (0.55 + 0.45 * n) - cur[i]) * (still ? 1 : 0.25); // ease so cells glow rather than blink
+          const cloud = 0.42 + 0.58 * n;
+          cur[i] += (frame[idx[i]] / 255 * cloud - cur[i]) * (still ? 1 : 0.25); // ease so cells glow rather than blink
         }
 
         ctx.strokeStyle = col(0.3, 0.16);
